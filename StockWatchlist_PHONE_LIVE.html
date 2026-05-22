@@ -1,0 +1,456 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Watchlist"/>
+<title>Stock Watchlist</title>
+<style>
+  :root {
+    --bg: #020617; --surface: #0a0f1e; --surface2: #0f172a; --border: #1e293b;
+    --text: #f1f5f9; --muted: #64748b; --dim: #475569;
+    --cyan: #06b6d4; --purple: #8b5cf6; --green: #10b981; --red: #ef4444; --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: var(--bg); color: var(--text); font-family: -apple-system, 'SF Pro Display', 'Inter', sans-serif; min-height: 100vh; }
+
+  /* HEADER */
+  #header { background: var(--surface2); border-bottom: 1px solid var(--border); padding: 16px 16px 12px; position: sticky; top: 0; z-index: 100; }
+  #header h1 { font-size: 22px; font-weight: 900; letter-spacing: -0.03em; background: linear-gradient(90deg, var(--cyan), var(--purple)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+  #header .subtitle { color: var(--muted); font-size: 11px; letter-spacing: 0.06em; margin-top: 2px; }
+  .header-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .stats { display: flex; gap: 8px; }
+  .stat-box { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 12px; text-align: center; }
+  .stat-box .num { font-size: 17px; font-weight: 800; color: var(--green); }
+  .stat-box .lbl { font-size: 9px; color: var(--muted); letter-spacing: 0.04em; }
+  .stat-box.purple .num { color: var(--purple); }
+  #refreshBtn { background: linear-gradient(135deg, var(--cyan), var(--purple)); color: #fff; border: none; border-radius: 8px; padding: 8px 14px; font-size: 12px; font-weight: 700; cursor: pointer; letter-spacing: 0.04em; white-space: nowrap; }
+  #refreshBtn:disabled { background: var(--surface); color: var(--muted); }
+
+  /* FILTER BAR */
+  .filter-bar { display: flex; gap: 6px; margin-top: 10px; overflow-x: auto; padding-bottom: 2px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .filter-bar::-webkit-scrollbar { display: none; }
+  .filter-btn { background: var(--surface); border: 1px solid var(--border); color: var(--muted); border-radius: 20px; padding: 5px 13px; font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
+  .filter-btn.active { color: #fff; }
+  .filter-btn[data-h="Short"].active  { background: var(--cyan); border-color: var(--cyan); }
+  .filter-btn[data-h="Mid"].active    { background: var(--purple); border-color: var(--purple); }
+  .filter-btn[data-h="Long"].active   { background: var(--green); border-color: var(--green); }
+  .filter-btn[data-h="Spec"].active   { background: var(--amber); border-color: var(--amber); }
+  .filter-btn[data-h="All"].active    { background: var(--dim); border-color: var(--dim); color:#fff; }
+
+  /* SEARCH */
+  #searchBox { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; color: var(--text); padding: 7px 12px; font-size: 13px; width: 100%; margin-top: 8px; outline: none; }
+
+  /* MAIN */
+  #main { padding: 16px 12px 60px; }
+
+  /* NEWS */
+  #newsPanel { background: linear-gradient(135deg, var(--surface2), var(--surface)); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 20px; }
+  #newsPanel .news-header { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  #newsPanel .news-title { color: var(--muted); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; }
+  #newsPanel .news-live { color: var(--cyan); font-size: 10px; margin-left: auto; }
+  .news-item { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px; }
+  .news-dot { color: var(--dim); font-size: 10px; flex-shrink: 0; padding-top: 3px; }
+  .news-text { color: #cbd5e1; font-size: 12px; line-height: 1.5; }
+
+  /* SECTION */
+  .section { margin-bottom: 28px; }
+  .section-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; padding-bottom: 8px; }
+  .section-header h2 { font-size: 16px; font-weight: 800; letter-spacing: -0.01em; }
+  .section-header .sh-sub { color: var(--dim); font-size: 11px; }
+  .section-header .sh-icon { font-size: 20px; }
+
+  /* CARDS */
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; transition: border-color 0.2s; }
+  .card:active { opacity: 0.85; }
+  .card-top { display: flex; align-items: center; padding: 12px 14px; gap: 10px; cursor: pointer; }
+  .card-ticker { font-size: 15px; font-weight: 900; letter-spacing: 0.02em; min-width: 54px; }
+  .card-name { font-size: 12px; color: #cbd5e1; flex: 1; line-height: 1.3; }
+  .card-sector { font-size: 10px; color: var(--muted); }
+  .card-price { text-align: right; min-width: 80px; }
+  .price-val { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--text); }
+  .price-chg { font-size: 11px; font-weight: 700; }
+  .price-chg.up { color: var(--green); }
+  .price-chg.down { color: var(--red); }
+  .price-loading { color: var(--muted); font-size: 11px; font-style: italic; }
+
+  /* SIGNAL */
+  .signal { display: inline-block; padding: 2px 8px; border-radius: 99px; font-size: 10px; font-weight: 800; letter-spacing: 0.06em; margin-top: 3px; }
+  .sig-buy   { background: #d1fae5; color: #065f46; }
+  .sig-watch { background: #f1f5f9; color: #475569; }
+  .sig-stop  { background: #fee2e2; color: #991b1b; }
+  .sig-t1    { background: #ede9fe; color: #5b21b6; }
+  .sig-below { background: #fef3c7; color: #92400e; }
+
+  /* EXPANDED */
+  .card-detail { padding: 0 14px 14px; border-top: 1px solid var(--border); display: none; }
+  .card-detail.open { display: block; }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .detail-item { background: var(--surface2); border-radius: 8px; padding: 8px 10px; }
+  .detail-label { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 3px; }
+  .detail-val { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .dv-entry { color: #94a3b8; }
+  .dv-stop  { color: var(--red); }
+  .dv-t1    { color: var(--green); }
+  .dv-t2    { color: var(--cyan); }
+  .thesis-box { background: var(--surface2); border-radius: 8px; padding: 8px 10px; margin-top: 8px; }
+  .thesis-label { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; margin-bottom: 3px; }
+  .thesis-text { font-size: 12px; color: #94a3b8; line-height: 1.5; }
+
+  /* RISK BADGE */
+  .risk { display: inline-block; padding: 2px 7px; border-radius: 99px; font-size: 10px; font-weight: 700; border: 1px solid; }
+  .risk-lower  { color: #065f46; background: #d1fae5; border-color: #6ee7b7; }
+  .risk-medium { color: #92400e; background: #fef3c7; border-color: #fcd34d; }
+  .risk-mh     { color: #9a3412; background: #ffedd5; border-color: #fdba74; }
+  .risk-high   { color: #991b1b; background: #fee2e2; border-color: #fca5a5; }
+
+  /* SPARK */
+  .spark { vertical-align: middle; }
+
+  /* FOOTER */
+  .footer { text-align: center; color: #1e293b; font-size: 10px; margin-top: 24px; padding: 0 12px 20px; }
+
+  /* Scrollbar hide */
+  ::-webkit-scrollbar { width: 0; height: 0; }
+</style>
+</head>
+<body>
+
+<div id="header">
+  <div class="header-row">
+    <div>
+      <h1>STOCK WATCHLIST</h1>
+      <div class="subtitle" id="subLine">47 STOCKS · SHORT / MID / LONG TERM · DELAYED LIVE PRICES</div>
+    </div>
+    <div class="stats">
+      <div class="stat-box"><div class="num" id="buyZoneCount">—</div><div class="lbl">BUY ZONE</div></div>
+      <div class="stat-box purple"><div class="num">47</div><div class="lbl">TRACKED</div></div>
+    </div>
+  </div>
+  <div class="header-row" style="margin-top:10px">
+    <div class="filter-bar" id="filterBar">
+      <button class="filter-btn active" data-h="All" onclick="setFilter('All')">All</button>
+      <button class="filter-btn" data-h="Short" onclick="setFilter('Short')">⚡ Short Term</button>
+      <button class="filter-btn" data-h="Mid" onclick="setFilter('Mid')">📈 Mid Term</button>
+      <button class="filter-btn" data-h="Long" onclick="setFilter('Long')">🏛️ Long Term</button>
+      <button class="filter-btn" data-h="Spec" onclick="setFilter('Spec')">🚀 Speculative</button>
+    </div>
+    <button id="refreshBtn" onclick="refreshAll()">⟳ REFRESH</button>
+  </div>
+  <input id="searchBox" type="search" placeholder="Search ticker, name, sector…" oninput="renderAll()" autocomplete="off" autocorrect="off" autocapitalize="off"/>
+</div>
+
+<div id="main">
+  <div id="newsPanel">
+    <div class="news-header">
+      <span style="font-size:16px">🌐</span>
+      <span class="news-title">MARKET PULSE — LIVE FINANCIAL NEWS</span>
+      <span class="news-live" id="newsLive"></span>
+    </div>
+    <div id="newsItems"><span style="color:var(--muted);font-size:12px">Loading market news…</span></div>
+  </div>
+  <div id="stockSections"></div>
+  <div class="footer">Prices fetched from public quote source · Auto-refresh every 5 min · Delayed quotes · Not financial advice</div>
+</div>
+
+<script>
+const STOCKS = [
+  // SHORT TERM
+  {ticker:"XOM",  name:"Exxon Mobil",         sector:"Energy",              horizon:"Short", risk:"Lower",       thesis:"Oil major, cashflow hedge",           eL:108, eH:114, sl:103, t1:120, t2:130},
+  {ticker:"CVX",  name:"Chevron",              sector:"Energy",              horizon:"Short", risk:"Lower",       thesis:"Oil major, dividend quality",          eL:148, eH:155, sl:142, t1:165, t2:175},
+  {ticker:"SLB",  name:"SLB",                  sector:"Oil Services",        horizon:"Short", risk:"Medium",      thesis:"Oil service leverage",                 eL:38,  eH:42,  sl:35,  t1:48,  t2:54},
+  {ticker:"HAL",  name:"Halliburton",          sector:"Oil Services",        horizon:"Short", risk:"Medium",      thesis:"Oil service momentum",                 eL:24,  eH:28,  sl:21,  t1:33,  t2:38},
+  {ticker:"GLD",  name:"SPDR Gold Shares",     sector:"Gold ETF",            horizon:"Short", risk:"Lower",       thesis:"Safe haven gold",                      eL:215, eH:225, sl:208, t1:240, t2:255},
+  {ticker:"IAU",  name:"iShares Gold Trust",   sector:"Gold ETF",            horizon:"Short", risk:"Lower",       thesis:"Low-cost gold ETF",                    eL:43,  eH:46,  sl:41,  t1:50,  t2:54},
+  {ticker:"PLTR", name:"Palantir",             sector:"AI/Data",             horizon:"Short", risk:"High",        thesis:"AI platform momentum",                 eL:80,  eH:92,  sl:72,  t1:108, t2:125},
+  // MID TERM
+  {ticker:"LMT",  name:"Lockheed Martin",      sector:"Defense",             horizon:"Mid",   risk:"Lower",       thesis:"Defense prime",                        eL:470, eH:495, sl:452, t1:530, t2:570},
+  {ticker:"RTX",  name:"RTX",                  sector:"Defense/Aerospace",   horizon:"Mid",   risk:"Medium",      thesis:"Defense plus aerospace recovery",       eL:118, eH:126, sl:112, t1:140, t2:155},
+  {ticker:"NOC",  name:"Northrop Grumman",     sector:"Defense",             horizon:"Mid",   risk:"Lower",       thesis:"Defense prime",                        eL:465, eH:490, sl:448, t1:525, t2:565},
+  {ticker:"GD",   name:"General Dynamics",     sector:"Defense",             horizon:"Mid",   risk:"Lower",       thesis:"Defense plus marine",                  eL:265, eH:280, sl:255, t1:305, t2:330},
+  {ticker:"MU",   name:"Micron",               sector:"Memory/AI",           horizon:"Mid",   risk:"Medium-High", thesis:"AI memory cycle",                      eL:88,  eH:98,  sl:80,  t1:115, t2:135},
+  {ticker:"JPM",  name:"JPMorgan Chase",       sector:"Banking",             horizon:"Mid",   risk:"Lower",       thesis:"Higher rate quality bank",             eL:215, eH:228, sl:205, t1:248, t2:268},
+  {ticker:"GS",   name:"Goldman Sachs",        sector:"Banking",             horizon:"Mid",   risk:"Medium",      thesis:"Capital markets recovery",             eL:490, eH:520, sl:470, t1:565, t2:610},
+  {ticker:"BAC",  name:"Bank of America",      sector:"Banking",             horizon:"Mid",   risk:"Medium",      thesis:"Rate and deposit leverage",            eL:40,  eH:44,  sl:37,  t1:50,  t2:56},
+  {ticker:"AVGO", name:"Broadcom",             sector:"AI Semiconductor",    horizon:"Mid",   risk:"Medium-High", thesis:"AI networking and ASICs",              eL:185, eH:205, sl:172, t1:235, t2:265},
+  {ticker:"AMD",  name:"Adv. Micro Devices",   sector:"AI Semiconductor",    horizon:"Mid",   risk:"Medium-High", thesis:"AI accelerator recovery",              eL:95,  eH:110, sl:85,  t1:130, t2:155},
+  {ticker:"GOOGL",name:"Alphabet",             sector:"AI/Internet",         horizon:"Mid",   risk:"Medium",      thesis:"AI, search, cloud, valuation",         eL:158, eH:172, sl:148, t1:195, t2:215},
+  {ticker:"META", name:"Meta Platforms",       sector:"AI/Ads",              horizon:"Mid",   risk:"Medium-High", thesis:"AI ads, cashflow",                     eL:525, eH:565, sl:498, t1:625, t2:695},
+  {ticker:"CRM",  name:"Salesforce",           sector:"Enterprise Software", horizon:"Mid",   risk:"Medium-High", thesis:"Enterprise AI software",               eL:270, eH:290, sl:255, t1:325, t2:360},
+  {ticker:"ORCL", name:"Oracle",               sector:"AI Cloud",            horizon:"Mid",   risk:"Medium-High", thesis:"Cloud infra demand",                   eL:160, eH:175, sl:150, t1:200, t2:225},
+  {ticker:"NFLX", name:"Netflix",              sector:"Media/Streaming",     horizon:"Mid",   risk:"Medium-High", thesis:"Streaming leader momentum",            eL:930, eH:990, sl:880, t1:1080,t2:1180},
+  {ticker:"UBER", name:"Uber",                 sector:"Platform Tech",       horizon:"Mid",   risk:"Medium-High", thesis:"Mobility and delivery platform",       eL:72,  eH:80,  sl:65,  t1:92,  t2:105},
+  {ticker:"SHOP", name:"Shopify",              sector:"Ecommerce Software",  horizon:"Mid",   risk:"High",        thesis:"Commerce platform recovery",           eL:88,  eH:98,  sl:78,  t1:115, t2:135},
+  {ticker:"DE",   name:"Deere",                sector:"Machinery",           horizon:"Mid",   risk:"Medium-High", thesis:"Quality cyclical",                     eL:385, eH:415, sl:365, t1:460, t2:510},
+  {ticker:"URI",  name:"United Rentals",       sector:"Construction/Indust.",horizon:"Mid",   risk:"Medium-High", thesis:"Infra and data center buildout",       eL:720, eH:775, sl:688, t1:860, t2:960},
+  {ticker:"CAT",  name:"Caterpillar",          sector:"Industrial",          horizon:"Mid",   risk:"Medium",      thesis:"Infrastructure and energy equipment",  eL:330, eH:355, sl:312, t1:390, t2:430},
+  {ticker:"UNH",  name:"UnitedHealth",         sector:"Healthcare",          horizon:"Mid",   risk:"Medium-High", thesis:"Healthcare value recovery",            eL:280, eH:310, sl:260, t1:360, t2:410},
+  {ticker:"ETN",  name:"Eaton",                sector:"Electrical/AI Power", horizon:"Mid",   risk:"Medium-High", thesis:"Grid and data center power",           eL:295, eH:320, sl:278, t1:360, t2:400},
+  {ticker:"PWR",  name:"Quanta Services",      sector:"Infrastructure",      horizon:"Mid",   risk:"Medium-High", thesis:"Grid infrastructure buildout",         eL:285, eH:310, sl:268, t1:348, t2:390},
+  // LONG TERM
+  {ticker:"NVDA", name:"NVIDIA",               sector:"AI Semiconductor",    horizon:"Long",  risk:"Medium-High", thesis:"AI infrastructure leader",             eL:95,  eH:112, sl:82,  t1:145, t2:185},
+  {ticker:"TSM",  name:"Taiwan Semiconductor", sector:"Semiconductor",       horizon:"Long",  risk:"Medium",      thesis:"Foundry leader",                       eL:168, eH:182, sl:155, t1:208, t2:238},
+  {ticker:"MSFT", name:"Microsoft",            sector:"AI/Cloud",            horizon:"Long",  risk:"Medium",      thesis:"Enterprise AI and cloud",              eL:395, eH:422, sl:375, t1:468, t2:520},
+  {ticker:"AMZN", name:"Amazon",               sector:"Cloud/Logistics",     horizon:"Long",  risk:"Medium",      thesis:"AWS and automation",                   eL:185, eH:202, sl:172, t1:228, t2:258},
+  {ticker:"AAPL", name:"Apple",                sector:"Consumer Tech",       horizon:"Long",  risk:"Medium",      thesis:"Quality but slower AI visibility",     eL:195, eH:215, sl:182, t1:238, t2:265},
+  {ticker:"COST", name:"Costco",               sector:"Defensive Consumer",  horizon:"Long",  risk:"Lower",       thesis:"Quality defensive compounder",         eL:895, eH:945, sl:860, t1:1020,t2:1120},
+  {ticker:"BRK.B",name:"Berkshire Hathaway B", sector:"Defensive Value",     horizon:"Long",  risk:"Lower",       thesis:"Cash-rich defensive compounder",       eL:458, eH:488, sl:440, t1:535, t2:590},
+  {ticker:"LLY",  name:"Eli Lilly",            sector:"Healthcare",          horizon:"Long",  risk:"Medium-High", thesis:"GLP-1 healthcare leader",              eL:730, eH:790, sl:692, t1:895, t2:1020},
+  {ticker:"V",    name:"Visa",                 sector:"Payments",            horizon:"Long",  risk:"Medium",      thesis:"High-quality payments",                eL:295, eH:318, sl:280, t1:355, t2:395},
+  {ticker:"MA",   name:"Mastercard",           sector:"Payments",            horizon:"Long",  risk:"Medium",      thesis:"High-quality payments",                eL:495, eH:528, sl:472, t1:585, t2:650},
+  {ticker:"WMT",  name:"Walmart",              sector:"Defensive Consumer",  horizon:"Long",  risk:"Lower",       thesis:"Defensive consumer and scale",         eL:88,  eH:96,  sl:83,  t1:108, t2:122},
+  {ticker:"LIN",  name:"Linde",                sector:"Industrial Gas",      horizon:"Long",  risk:"Medium",      thesis:"Industrial gas quality",               eL:448, eH:478, sl:428, t1:525, t2:578},
+  {ticker:"NEE",  name:"NextEra Energy",       sector:"Utilities",           horizon:"Long",  risk:"Medium",      thesis:"Utility and clean energy recovery",    eL:62,  eH:70,  sl:58,  t1:82,  t2:95},
+  {ticker:"GE",   name:"GE Aerospace",         sector:"Aerospace",           horizon:"Long",  risk:"Medium",      thesis:"Aerospace demand",                     eL:185, eH:202, sl:172, t1:228, t2:258},
+  {ticker:"CCJ",  name:"Cameco",               sector:"Uranium",             horizon:"Long",  risk:"High",        thesis:"Uranium/nuclear theme",                eL:45,  eH:52,  sl:40,  t1:64,  t2:78},
+  // SPECULATIVE
+  {ticker:"SMR",  name:"NuScale Power",        sector:"Nuclear",             horizon:"Spec",  risk:"High",        thesis:"Nuclear data-center theme",            eL:22,  eH:28,  sl:17,  t1:40,  t2:58},
+  {ticker:"TSLA", name:"Tesla",                sector:"EV/AI",               horizon:"Spec",  risk:"High",        thesis:"High volatility EV/AI optionality",    eL:245, eH:278, sl:218, t1:335, t2:420},
+];
+
+const HORIZON_CFG = {
+  Short: {label:"Short Term",         sub:"Days to Weeks",    color:"#06b6d4", icon:"⚡"},
+  Mid:   {label:"Mid Term",           sub:"Weeks to Months",  color:"#8b5cf6", icon:"📈"},
+  Long:  {label:"Long Term",          sub:"Months to Years",  color:"#10b981", icon:"🏛️"},
+  Spec:  {label:"Long (Speculative)", sub:"High Risk/Reward", color:"#f59e0b", icon:"🚀"},
+};
+const HORIZON_ORDER = ["Short","Mid","Long","Spec"];
+
+let prices = {}, priceHistory = {}, currentFilter = "All", expanded = null;
+
+// ── SIGNAL ────────────────────────────────────────────────
+function getSignal(p, s) {
+  if (!p) return null;
+  if (p >= s.eL && p <= s.eH) return {cls:"sig-buy",  label:"BUY ZONE"};
+  if (p < s.sl)                return {cls:"sig-stop", label:"STOP HIT"};
+  if (p >= s.t1)               return {cls:"sig-t1",   label:"TARGET 1 ✓"};
+  if (p < s.eL)                return {cls:"sig-below",label:"BELOW ENTRY"};
+  return {cls:"sig-watch", label:"WATCH"};
+}
+
+function riskClass(r) {
+  if (r==="Lower") return "risk-lower";
+  if (r==="Medium") return "risk-medium";
+  if (r==="Medium-High") return "risk-mh";
+  return "risk-high";
+}
+
+function sparkSVG(hist) {
+  if (!hist || hist.length < 2) return "";
+  const vals = hist.filter(v=>v!=null);
+  if (vals.length < 2) return "";
+  const mn = Math.min(...vals), mx = Math.max(...vals), rng = mx-mn||1;
+  const w=64, h=22;
+  const pts = vals.map((v,i)=>`${(i/(vals.length-1))*w},${h-((v-mn)/rng)*h}`).join(" ");
+  const up = vals[vals.length-1] >= vals[0];
+  return `<svg class="spark" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><polyline fill="none" stroke="${up?"#10b981":"#ef4444"}" stroke-width="1.5" points="${pts}"/></svg>`;
+}
+
+// ── RENDER ────────────────────────────────────────────────
+function renderAll() {
+  const q = document.getElementById("searchBox").value.toLowerCase();
+  const sections = document.getElementById("stockSections");
+  let buyZone = 0;
+
+  let html = "";
+  for (const hz of HORIZON_ORDER) {
+    if (currentFilter !== "All" && currentFilter !== hz) continue;
+    const cfg = HORIZON_CFG[hz];
+    const group = STOCKS.filter(s => {
+      if (s.horizon !== hz) return false;
+      if (!q) return true;
+      return s.ticker.toLowerCase().includes(q) || s.name.toLowerCase().includes(q) || s.sector.toLowerCase().includes(q);
+    });
+    if (!group.length) continue;
+
+    html += `<div class="section">
+      <div class="section-header" style="border-bottom:1px solid ${cfg.color}33">
+        <span class="sh-icon">${cfg.icon}</span>
+        <div><h2 style="color:${cfg.color}">${cfg.label}</h2><span class="sh-sub">${cfg.sub} · ${group.length} stocks</span></div>
+      </div>`;
+
+    for (const s of group) {
+      const pd = prices[s.ticker];
+      const hist = priceHistory[s.ticker];
+      const isExp = expanded === s.ticker;
+      const sig = getSignal(pd?.price, s);
+      if (sig?.label === "BUY ZONE") buyZone++;
+
+      let priceHTML = `<span class="price-loading">fetching…</span>`;
+      if (pd) {
+        const up = pd.changePct >= 0;
+        priceHTML = `<div class="price-val">$${pd.price.toFixed(2)}</div>
+          <div style="display:flex;align-items:center;gap:5px;justify-content:flex-end">
+            <span class="price-chg ${up?"up":"down"}">${up?"▲":"▼"}${Math.abs(pd.changePct).toFixed(2)}%</span>
+            ${sparkSVG(hist)}
+          </div>`;
+      }
+
+      const sigHTML = sig ? `<span class="signal ${sig.cls}">${sig.label}</span>` : "";
+
+      html += `<div class="card" id="card-${s.ticker}" style="border-color:${isExp ? cfg.color+"66" : "var(--border)"}">
+        <div class="card-top" onclick="toggleCard('${s.ticker}')">
+          <div style="flex:1">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span class="card-ticker" style="color:${cfg.color}">${s.ticker}</span>
+              <span class="risk ${riskClass(s.risk)}">${s.risk}</span>
+            </div>
+            <div class="card-name">${s.name}</div>
+            <div class="card-sector">${s.sector}</div>
+            ${sigHTML}
+          </div>
+          <div class="card-price">${priceHTML}</div>
+        </div>
+        <div class="card-detail ${isExp?"open":""}" id="detail-${s.ticker}">
+          <div class="detail-grid">
+            <div class="detail-item"><div class="detail-label">ENTRY ZONE</div><div class="detail-val dv-entry">$${s.eL} – $${s.eH}</div></div>
+            <div class="detail-item"><div class="detail-label">STOP LOSS</div><div class="detail-val dv-stop">$${s.sl}</div></div>
+            <div class="detail-item"><div class="detail-label">TARGET 1</div><div class="detail-val dv-t1">$${s.t1}</div></div>
+            <div class="detail-item"><div class="detail-label">TARGET 2</div><div class="detail-val dv-t2">$${s.t2}</div></div>
+          </div>
+          <div class="thesis-box">
+            <div class="thesis-label">THESIS</div>
+            <div class="thesis-text">${s.thesis}</div>
+          </div>
+        </div>
+      </div>`;
+    }
+    html += `</div>`;
+  }
+
+  sections.innerHTML = html;
+  document.getElementById("buyZoneCount").textContent = buyZone;
+}
+
+function toggleCard(ticker) {
+  expanded = expanded === ticker ? null : ticker;
+  renderAll();
+}
+
+function setFilter(f) {
+  currentFilter = f;
+  document.querySelectorAll(".filter-btn").forEach(b => b.classList.toggle("active", b.dataset.h === f));
+  renderAll();
+}
+
+// ── LIVE PRICE FETCH: PHONE-SAFE VERSION ─────────────────────
+// This version is designed for a normal phone browser.
+// Primary source: Stooq public quote CSV. No API key needed.
+// Note: quotes may be delayed depending on exchange/data provider.
+
+const STOOQ_MAP = {
+  "BRK.B":"brk.b.us"
+};
+
+function stooqSymbol(ticker) {
+  return (STOOQ_MAP[ticker] || (ticker.toLowerCase() + ".us"));
+}
+
+function parseCSVLine(line) {
+  const out = [];
+  let cur = "", inQ = false;
+  for (let i=0; i<line.length; i++) {
+    const c = line[i];
+    if (c === '"') inQ = !inQ;
+    else if (c === "," && !inQ) { out.push(cur); cur = ""; }
+    else cur += c;
+  }
+  out.push(cur);
+  return out.map(v => v.replace(/^"|"$/g, "").trim());
+}
+
+async function fetchPrices() {
+  const refreshBtn = document.getElementById("refreshBtn");
+  refreshBtn.disabled = true;
+  refreshBtn.textContent = "⟳ UPDATING…";
+
+  const all = STOCKS.map(s => stooqSymbol(s.ticker)).join(",");
+  const url = `https://stooq.com/q/l/?s=${encodeURIComponent(all)}&f=sd2t2ohlcv&h&e=csv`;
+
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error("Quote source response not OK");
+    const csv = await res.text();
+    const rows = csv.trim().split(/\r?\n/);
+    const header = parseCSVLine(rows.shift()).map(h => h.toLowerCase());
+
+    for (const row of rows) {
+      const cols = parseCSVLine(row);
+      const obj = {};
+      header.forEach((h, i) => obj[h] = cols[i]);
+
+      const symbolRaw = (obj.symbol || "").toLowerCase();
+      const stock = STOCKS.find(s => stooqSymbol(s.ticker).toLowerCase() === symbolRaw);
+      if (!stock) continue;
+
+      const close = Number(obj.close);
+      const open = Number(obj.open);
+      if (!Number.isFinite(close) || close <= 0) continue;
+
+      const change = Number.isFinite(open) ? close - open : 0;
+      const changePct = Number.isFinite(open) && open > 0 ? (change / open) * 100 : 0;
+
+      prices[stock.ticker] = {
+        price: close,
+        change: change,
+        changePct: changePct,
+        date: obj.date,
+        time: obj.time
+      };
+      priceHistory[stock.ticker] = [...(priceHistory[stock.ticker] || []).slice(-29), close];
+    }
+
+    const now = new Date();
+    const got = Object.keys(prices).length;
+    document.getElementById("subLine").textContent =
+      `${got}/47 QUOTES · DELAYED LIVE · Updated ${now.toLocaleTimeString()}`;
+
+    localStorage.setItem("stockWatchlist_prices", JSON.stringify(prices));
+    localStorage.setItem("stockWatchlist_priceHistory", JSON.stringify(priceHistory));
+
+  } catch (e) {
+    console.error("Price fetch error", e);
+    const cached = localStorage.getItem("stockWatchlist_prices");
+    const cachedHist = localStorage.getItem("stockWatchlist_priceHistory");
+    if (cached) prices = JSON.parse(cached);
+    if (cachedHist) priceHistory = JSON.parse(cachedHist);
+
+    document.getElementById("subLine").textContent =
+      `OFFLINE / SOURCE BLOCKED · Showing last saved prices`;
+  }
+
+  refreshBtn.disabled = false;
+  refreshBtn.textContent = "⟳ REFRESH";
+  renderAll();
+}
+
+// ── NEWS PANEL: STATIC PHONE VERSION ──────────────────────
+// Live news needs a backend or RSS proxy. This avoids unsafe browser API keys.
+async function fetchNews() {
+  document.getElementById("newsLive").textContent = "● Online check";
+  document.getElementById("newsItems").innerHTML = [
+    "Prices update when the phone has internet connection.",
+    "Quote source is public and may be delayed depending on exchange.",
+    "For full live news, use a backend proxy or Streamlit version.",
+    "Use entry zone, stop loss, and target values as watchlist references only."
+  ].map(item =>
+    `<div class="news-item"><span class="news-dot">◆</span><span class="news-text">${item}</span></div>`
+  ).join("");
+}
+
+function refreshAll() {
+  fetchPrices();
+  fetchNews();
+}
+
+// ── INIT ──────────────────────────────────────────────────
+renderAll();
+fetchPrices();
+fetchNews();
+setInterval(fetchPrices, 5 * 60 * 1000);
+setInterval(fetchNews, 10 * 60 * 1000);
+</script>
+</body>
+</html>
